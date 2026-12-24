@@ -590,6 +590,60 @@ class TestInvalid(util.TestCase):
         with self.assertRaises(TypeError):
             sv.filter('div', "not a tag", flags=flags)
 
+    def test_excessive_selectors(self):
+        """Test excessive selectors."""
+
+        # Build a 500 KB selector string: "a,a,a,...,a" (250,000 items)
+        count = 10000
+        selector = ",".join("a" for _ in range(count))
+
+        # Compile the selector
+        with self.assertRaises(ValueError):
+            sv.compile(selector)
+
+    def test_excessive_custom_selectors(self):
+        """Test excessive custom selectors."""
+
+        # Build a 500 KB selector string: "a,a,a,...,a" (250,000 items)
+        count = 10000
+        selector = ",".join("a" for _ in range(count))
+
+        # Compile the selector
+        with self.assertRaises(ValueError):
+            sv.compile('div:--custom', custom={':--custom': selector})
+
+    def test_excessive_custom_and_normal_selectors(self):
+        """Test excessive custom and normal selectors."""
+
+        count = 5000
+        selector = ",".join("a" for _ in range(count))
+
+        # Compile the selector
+        with self.assertRaises(ValueError):
+            sv.compile(f':is({selector}):--custom', custom={':--custom': selector})
+
+    def test_excessive_builtin_pseudo_class_selectors(self):
+        """Test that built-in pseudo-classes count their expanded selectors."""
+
+        count = 1000
+
+        # Simple selectors within the limit still compile.
+        sv.compile(",".join("a" for _ in range(count)))
+
+        # `:read-only` expands to a large internal selector list which counts towards the limit.
+        with self.assertRaises(ValueError):
+            sv.compile(",".join(":read-only" for _ in range(count)))
+
+    def test_excessive_nested_custom_selectors(self):
+        """Test custom selectors that expand exponentially through nesting."""
+
+        custom = {':--level0': 'a'}
+        for i in range(1, 13):
+            custom[':--level{}'.format(i)] = ':--level{0}:--level{0}'.format(i - 1)
+
+        with self.assertRaises(ValueError):
+            sv.compile('div:--level12', custom=custom)
+
 
 class TestSyntaxErrorReporting(util.TestCase):
     """Test reporting of syntax errors."""
